@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Sluice routes grant claims to independent experts and records why a milestone is ready for a funding decision.">
+  <title>Sluice | Grant review</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header><div class="mast">
+    <a class="brand" href="#proposal" aria-label="Sluice home"><span class="mark" aria-hidden="true"><i></i><i></i><i></i></span>Sluice</a>
+    <span class="brand-context">Grant review workspace</span>
+    <span class="demo-label">Synthetic demo</span>
+  </div></header>
+  <main>
+    <section class="intro">
+      <div><p class="eyebrow">Mangrove Grantmaking 50x · Track B</p><h1>Review a grant</h1>
+      <p>Give specialists one claim to check at a time. Bring their evidence back to the program officer for a decision.</p></div>
+      <button class="secondary" id="reset" type="button">Reset demo</button>
+    </section>
+    <nav class="tabs" aria-label="Workspace">
+      <a href="#proposal">Proposal</a><a href="#review">Review queue <span id="count"></span></a><a href="#capacity">Capacity model</a>
+    </nav>
+    <div id="screen"></div>
+    <p id="announcement" class="sr-only" role="status"></p>
+    <footer><span>Sluice · Grantmaking 50x</span><span>Simulated evidence, reviewer identities, and funding decisions.</span></footer>
+  </main>
+  <script type="module" src="app.mjs"></script>
+</body>
+</html>
