@@ -77,6 +77,8 @@ h1 { max-width:13ch; font-size:clamp(2.45rem,5.4vw,4.55rem); line-height:.99; le
 .primary { background:var(--accent); color:white }
 .primary:hover { background:var(--accent-hover); transform:translateY(-1px) }
 .primary:active { transform:translateY(0) }
+.hero-start { background:var(--mint); color:var(--night) }
+.hero-start:hover { background:#e4fabd }
 .secondary { background:var(--surface); border-color:#b9cbbf; color:var(--accent) }
 .secondary:hover { background:var(--soft) }
 .actions { display:flex; gap:10px; flex-wrap:wrap; margin-top:16px }

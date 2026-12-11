@@ -111,13 +111,17 @@ function render() {
   priorCount = state.reviews.length;
   if (tab === "capacity") renderCapacity();
 }
+function openReview() {
+  location.hash = "review";
+  update({ ...state, routed: true }, "Claim routed. Reviewer A was blocked due to a conflict.");
+  const heading = screen.querySelector("h2");
+  heading.tabIndex = -1;
+  heading.focus();
+}
+document.querySelector("#start-demo").addEventListener("click", openReview);
 screen.addEventListener("click", event => {
   const action = event.target.closest("button")?.dataset.action;
-  if (action === "route") {
-    state = { ...state, routed: true };
-    location.hash = "review";
-    update(state, "Claim routed. Reviewer A was blocked due to a conflict.");
-  }
+  if (action === "route") openReview();
   if (action === "approve" && status(state) === "ready") {
     update({ ...state, approved: true }, "Simulated milestone approved.");
     const heading = screen.querySelector(".decision h2");
@@ -152,5 +156,7 @@ document.querySelector("#reset").addEventListener("click", () => {
   update(empty(), "Demo reset.");
   location.hash = "proposal";
 });
-window.addEventListener("hashchange", render);
+window.addEventListener("hashchange", () => {
+  if (location.hash.slice(1) !== renderedTab) render();
+});
 render();
