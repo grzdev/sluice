@@ -4,11 +4,13 @@ const screen = document.querySelector("#screen");
 const announcement = document.querySelector("#announcement");
 const storageKey = "sluice-demo-v1";
 let state = empty();
+let renderedTab;
+let priorCount = 0;
 try { state = restore(JSON.parse(localStorage.getItem(storageKey))); } catch {}
 const assumptions = { officers: 10, specialists: 100, weeklyMinutes: 30, officerHours: 6 };
 const labels = { hold: "Hold", ready: "Ready for approval", escalated: "Needs officer review", approved: "Approved in demo" };
 const copy = {
-  hold: "Two eligible reviewers must independently verify the claim.",
+  hold: "Both eligible reviewers must verify the claim before the officer can approve this milestone.",
   ready: "Both reviewers verified the claim. The program officer can approve the simulated milestone.",
   escalated: "At least one reviewer raised a concern. Read both verdicts before returning the claim for revision.",
   approved: "The program officer approved this simulated milestone.",
@@ -27,14 +29,19 @@ function update(next, message = "") {
 
 function milestone() {
   const phase = status(state);
-  return '<section class="panel"><div class="section-title"><h2>Milestone decision</h2><span class="badge ' + phase + '" role="status">' + labels[phase] + '</span></div>'
-    + '<p class="label">Month 3 · Baseline reproduction</p><div class="large">' + dollars.format(227500) + '</div><p>' + copy[phase] + '</p>'
+  const count = state.reviews.length;
+  return '<section class="panel decision" data-state="' + phase + '"><div class="section-title"><h2>Milestone decision</h2><span class="badge ' + phase + '" role="status">' + labels[phase] + '</span></div>'
+    + '<p class="label">Month 3 · Baseline reproduction</p><div class="large">' + dollars.format(227500) + '</div>'
+    + '<div class="progress"><div class="progress-caption"><span>Independent verdicts</span><span>' + count + ' of 2</span></div>'
+    + '<div class="bar" role="progressbar" aria-label="Independent verdicts" aria-valuemin="0" aria-valuemax="2" aria-valuenow="' + count + '"><span class="' + (priorCount !== count ? 'meter-change' : '') + '" style="--from:' + priorCount * 50 + '%;width:' + count * 50 + '%"></span></div></div>'
+    + '<p>' + copy[phase] + '</p>'
+    + (phase === "approved" ? '<p class="status-copy label">Decision recorded · 2 eligible reviewers verified the artifact.</p>' : '')
     + (phase === "ready" ? '<div class="actions"><button class="primary" data-action="approve">Approve simulated milestone</button></div>' : '')
     + (phase === "escalated" ? '<div class="actions"><button class="secondary" data-action="revise">Start a new review round</button></div>' : '') + '</section>';
 }
 
 function proposal() {
-  return '<div class="layout"><section class="panel"><div class="section-title"><h2>Frontier evaluation suite</h2><span class="badge">Sample proposal</span></div>'
+  return '<div class="layout"><section class="panel proposal-card"><div class="section-title"><h2>Frontier evaluation suite</h2><span class="badge">Sample proposal</span></div>'
     + '<p>A fictional research team proposes an evaluation suite for detecting deceptive behavior in frontier models. The program officer has drafted the evidence checks for this demo.</p>'
     + '<div class="facts"><div><span class="label">Requested funding</span><strong>$650,000</strong></div><div><span class="label">Project period</span><strong>12 months</strong></div></div>'
     + '<h3>Evidence checks</h3><ul class="list"><li><div><h3>' + claim.name + '</h3><p>' + claim.criterion + '</p></div><span class="badge">Reviewable</span></li>'
@@ -52,19 +59,20 @@ function reviewQueue() {
   const available = reviewers.filter(item => !item.conflict && !state.reviews.some(review => review.reviewer === item.id));
   const options = available.map(item => '<option value="' + item.id + '">' + item.alias + ' · ' + item.specialty + '</option>').join("");
   const form = state.reviews.length >= 2 ? "" :
-    '<form class="forms" id="review-form"><label><span class="label">Reviewer</span><select name="reviewer" aria-label="Reviewer" required>' + options + '</select></label>'
-    + '<label><span class="label">Verdict</span><select name="verdict" aria-label="Verdict" required><option value="">Choose a verdict</option>' + verdicts.map(v => '<option>' + v + '</option>').join("") + '</select></label>'
+    '<form class="forms" id="review-form"><div class="form-grid"><label><span class="label">Reviewer</span><select name="reviewer" aria-label="Reviewer" required>' + options + '</select></label>'
+    + '<label><span class="label">Verdict</span><select name="verdict" aria-label="Verdict" required><option value="">Choose a verdict</option>' + verdicts.map(v => '<option>' + v + '</option>').join("") + '</select></label></div>'
     + '<label><span class="label">Evidence note</span><textarea name="reason" aria-label="Evidence note" maxlength="280" rows="2" required placeholder="Explain what the artifact supports"></textarea></label>'
     + '<p class="note" id="form-error" role="alert" hidden></p><div><button class="primary" type="submit">Record review</button></div></form>';
-  const submitted = state.reviews.map(review => {
+  const submitted = state.reviews.length === 2 ? state.reviews.map(review => {
     const reviewer = reviewers.find(item => item.id === review.reviewer);
     return '<div class="review-item"><h3>' + reviewer.alias + ' · ' + review.verdict + '</h3><p class="rationale">' + escapeText(review.reason) + '</p></div>';
-  }).join("");
-  return '<div class="layout"><section class="panel"><div class="section-title"><h2>' + claim.name + '</h2><p>' + state.reviews.length + ' of 2 recorded</p></div>'
+  }).join("") : "";
+  const sealed = state.reviews.length === 1 ? '<p class="note status-copy">First verdict sealed until the second reviewer submits.</p>' : "";
+  return '<div class="layout"><section class="panel proposal-card"><p class="label">Review queue</p><h2>' + claim.name + '</h2>'
     + '<div class="task"><h3>What to verify</h3><p>' + claim.criterion + '</p></div>'
     + '<details class="artifact" open><summary>Inspect synthetic reproduction artifact</summary><dl><dt>Artifact</dt><dd><code>' + claim.evidence.artifact + '</code></dd><dt>Reference</dt><dd>' + claim.evidence.reference + '</dd><dt>Reproduced</dt><dd>' + claim.evidence.reproduction + '</dd><dt>Difference</dt><dd>' + claim.evidence.difference + '</dd></dl></details>'
-    + form + (submitted ? '<div class="status-copy"><h3>Recorded verdicts</h3>' + submitted + '</div>' : '') + '</section><div class="stack">' + milestone()
-    + '<section class="panel"><h2>Reviewer screening</h2><p>Reviewer-facing artifacts use aliases. This demo screens the synthetic profiles for a declared affiliation conflict.</p><ul class="list">'
+    + sealed + form + (submitted ? '<div class="status-copy"><h3>Evidence record for the program officer</h3>' + submitted + '</div>' : '') + '</section><div class="stack">' + milestone()
+    + '<section class="panel"><h2>Reviewer screening</h2><p>Affiliation screening excluded Reviewer A before a verdict could be recorded. Identities and artifacts are synthetic.</p><ul class="list">'
     + reviewers.map(item => '<li><div><h3>' + item.alias + '</h3><p>' + (item.conflict || item.specialty) + '</p></div><span class="badge ' + (item.conflict ? 'blocked' : 'ready') + '">' + (item.conflict ? 'Blocked' : 'Eligible') + '</span></li>').join("")
     + '</ul></section></div></div>';
 }
@@ -91,21 +99,31 @@ function renderCapacity() {
 
 function render() {
   const tab = ["proposal", "review", "capacity"].includes(location.hash.slice(1)) ? location.hash.slice(1) : "proposal";
+  document.body.dataset.view = tab;
+  screen.className = tab === renderedTab ? "changed" : "view-enter";
+  renderedTab = tab;
   document.querySelectorAll(".tabs a").forEach(link => {
     if (link.hash === "#" + tab) link.setAttribute("aria-current", "page");
     else link.removeAttribute("aria-current");
   });
   document.querySelector("#count").textContent = state.routed && state.reviews.length < 2 ? "1" : "";
   screen.innerHTML = { proposal, review: reviewQueue, capacity: capacityView }[tab]();
+  priorCount = state.reviews.length;
   if (tab === "capacity") renderCapacity();
 }
 screen.addEventListener("click", event => {
   const action = event.target.closest("button")?.dataset.action;
   if (action === "route") {
-    update({ ...state, routed: true }, "Claim routed. Reviewer A was blocked due to a conflict.");
+    state = { ...state, routed: true };
     location.hash = "review";
+    update(state, "Claim routed. Reviewer A was blocked due to a conflict.");
   }
-  if (action === "approve" && status(state) === "ready") update({ ...state, approved: true }, "Simulated milestone approved.");
+  if (action === "approve" && status(state) === "ready") {
+    update({ ...state, approved: true }, "Simulated milestone approved.");
+    const heading = screen.querySelector(".decision h2");
+    heading.tabIndex = -1;
+    heading.focus({ preventScroll: true });
+  }
   if (action === "revise" && status(state) === "escalated") update({ ...empty(), routed: true }, "New review round started.");
 });
 screen.addEventListener("submit", event => {
