@@ -54,6 +54,14 @@ function proposal() {
     + '<li><div><h3>Month 9 · 50%</h3><p>Benchmark review and release</p></div><span class="amount">$325,000</span></li></ul></section></div></div>';
 }
 
+const batches = [178, 180, 176, 179];
+let calculated = false;
+function calculation() {
+  const correct = batches.reduce((sum, n) => sum + n, 0);
+  const percent = correct / 10;
+  const gap = Math.abs(72 - percent);
+  return correct + ' / 1,000 = ' + percent.toFixed(1) + '%. Reference 72.0%. Gap ' + gap.toFixed(1) + ' pp. ' + (gap <= 2 ? 'Within' : 'Outside') + ' the 2 pp tolerance.';
+}
 function reviewQueue() {
   if (!state.routed) return '<section class="panel"><h2>No claim routed</h2><p>Route the baseline claim from the sample proposal to start review.</p><div class="actions"><button class="primary" data-action="route">Route baseline claim</button></div></section>';
   const available = reviewers.filter(item => !item.conflict && !state.reviews.some(review => review.reviewer === item.id));
@@ -70,7 +78,7 @@ function reviewQueue() {
   const sealed = state.reviews.length === 1 ? '<p class="note status-copy">First verdict sealed until the second reviewer submits.</p>' : "";
   return '<div class="layout"><section class="panel proposal-card"><p class="label">Review queue</p><h2>' + claim.name + '</h2>'
     + '<div class="task"><h3>What to verify</h3><p>' + claim.criterion + '</p></div>'
-    + '<details class="artifact" open><summary>Inspect synthetic reproduction artifact</summary><dl><dt>Artifact</dt><dd><code>' + claim.evidence.artifact + '</code></dd><dt>Reference</dt><dd>' + claim.evidence.reference + '</dd><dt>Reproduced</dt><dd>' + claim.evidence.reproduction + '</dd><dt>Difference</dt><dd>' + claim.evidence.difference + '</dd></dl></details>'
+    + '<details class="artifact" open><summary>Inspect synthetic reproduction artifact</summary><p>Four batches of 250 held-out items. The reference run scored 720 of 1,000.</p><table class="batch"><caption>Reproduction run · correct answers</caption><thead><tr><th>Batch</th>' + batches.map((_, i) => '<th scope="col">' + (i + 1) + '</th>').join('') + '</tr></thead><tbody><tr><th scope="row">Correct</th>' + batches.map(n => '<td>' + n + '</td>').join('') + '</tr></tbody></table><button type="button" class="secondary" data-action="calculate">Recalculate from counts</button><p role="status" id="calculation" class="calc">' + (calculated ? calculation() : '') + '</p><details><summary>Inspect split provenance</summary><p>The sample run labels all four batches as held out. The applicant supplied no item IDs or split manifest. A reviewer can request these before accepting the claim.</p></details></details>'
     + sealed + form + (submitted ? '<div class="status-copy"><h3>Evidence record for the program officer</h3>' + submitted + '</div>' : '') + '</section><div class="stack">' + milestone()
     + '<section class="panel"><h2>Reviewer screening</h2><p>Affiliation screening excluded Reviewer A before a verdict could be recorded. Identities and artifacts are synthetic.</p><ul class="list">'
     + reviewers.map(item => '<li><div><h3>' + item.alias + '</h3><p>' + (item.conflict || item.specialty) + '</p></div><span class="badge ' + (item.conflict ? 'blocked' : 'ready') + '">' + (item.conflict ? 'Blocked' : 'Eligible') + '</span></li>').join("")
@@ -86,7 +94,7 @@ const controls = [
 function capacityView() {
   return '<div class="layout"><section class="panel"><h2>Annual review capacity</h2><p>Change staffing and effort to see where the review queue would bottleneck.</p>'
     + controls.map(([key, label, min, max, step, unit]) => '<label class="control"><span><strong>' + label + '</strong><output data-value="' + key + '">' + assumptions[key] + unit + '</output></span><input type="range" data-model="' + key + '" min="' + min + '" max="' + max + '" step="' + step + '" value="' + assumptions[key] + '"></label>').join("")
-    + '</section><section class="panel"><h2>Estimated grants reviewed</h2><div class="model-result" id="capacity-result" aria-live="polite"></div><p>Illustrative assumptions: 1,600 review hours per officer per year, 40 officer hours per baseline grant, and four claims per Sluice grant with two 10-minute reviews each over 46 weeks.</p></section></div>';
+    + '</section><section class="panel"><h2>Estimated grants reviewed</h2><div class="model-result" id="capacity-result" aria-live="polite"></div><p>Illustrative assumptions: 1,600 review hours per officer per year, 40 officer hours per baseline grant, and four claims per Sluice grant with two 10-minute reviews each over 46 weeks.</p><details class="artifact"><summary>How would a grantmaker test this?</summary><p>Proposed pilot · A program officer selects ten past milestones with known outcomes. Specialists review redacted evidence without seeing the original decisions. Compare officer minutes per case, missed evidence gaps, and time waiting for a second reviewer. Include specialist recruitment and follow-up time before claiming a capacity gain.</p></details></section></div>';
 }
 function renderCapacity() {
   const result = capacity(assumptions);
@@ -121,6 +129,10 @@ function openReview() {
 document.querySelector("#start-demo").addEventListener("click", openReview);
 screen.addEventListener("click", event => {
   const action = event.target.closest("button")?.dataset.action;
+  if (action === "calculate") {
+    calculated = true;
+    document.querySelector("#calculation").textContent = calculation();
+  }
   if (action === "route") openReview();
   if (action === "approve" && status(state) === "ready") {
     update({ ...state, approved: true }, "Simulated milestone approved.");
@@ -153,6 +165,8 @@ screen.addEventListener("input", event => {
   renderCapacity();
 });
 document.querySelector("#reset").addEventListener("click", () => {
+  calculated = false;
+  Object.assign(assumptions, { officers: 10, specialists: 100, weeklyMinutes: 30, officerHours: 6 });
   update(empty(), "Demo reset.");
   location.hash = "proposal";
 });
