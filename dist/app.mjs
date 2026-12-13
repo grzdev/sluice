@@ -1,4 +1,4 @@
-import { capacity, claim, empty, record, restore, reviewers, startRound, status, verdicts } from "./model.mjs";
+import { buildDecisionReceipt, capacity, claim, empty, record, restore, reviewers, startRound, status, verdicts } from "./model.mjs";
 
 const screen = document.querySelector("#screen");
 const announcement = document.querySelector("#announcement");
@@ -36,9 +36,9 @@ function milestone() {
     + '<div class="progress"><div class="progress-caption"><span>Independent verdicts</span><span>' + count + ' of 2</span></div>'
     + '<div class="bar" role="progressbar" aria-label="Independent verdicts" aria-valuemin="0" aria-valuemax="2" aria-valuenow="' + count + '"><span class="' + (priorCount !== count ? 'meter-change' : '') + '" style="--from:' + priorCount * 50 + '%;width:' + count * 50 + '%"></span></div></div>'
     + '<p>' + copy[phase] + '</p>'
-    + (phase === "approved" ? '<p class="status-copy label">Decision recorded · 2 eligible reviewers verified the artifact.</p>' : '')
+    + (phase === "approved" ? '<p class="status-copy label">Decision recorded · 2 eligible reviewers verified the artifact.</p><div class="actions"><button class="secondary" data-action="copy-receipt">Copy decision record</button></div>' : '')
     + (phase === "ready" ? '<div class="actions"><button class="primary" data-action="approve">Approve simulated milestone</button></div>' : '')
-    + (phase === "escalated" ? '<div class="actions"><button class="secondary" data-action="revise">Start a new review round</button></div>' : '') + '</section>';
+    + (phase === "escalated" ? '<div class="actions"><button class="secondary" data-action="revise">Start a new review round</button><button class="secondary" data-action="copy-receipt">Copy decision record</button></div>' : '') + '</section>';
 }
 
 function proposal() {
@@ -94,24 +94,26 @@ function reviewQueue() {
 }
 
 const controls = [
-  ["officers","Program officers",1,30,1,""],
-  ["specialists","Specialist reviewers",10,500,5,""],
+  ["officers","Program officers",1,50,1,""],
+  ["specialists","Specialist reviewers",10,1000,5,""],
   ["weeklyMinutes","Minutes per reviewer per week",10,90,5," min"],
   ["officerHours","Officer time per Sluice grant",2,30,1," hrs"],
 ];
 function capacityView() {
   return '<div class="layout"><section class="panel"><h2>Annual review capacity</h2><p>Change staffing and effort to see where the review queue would bottleneck.</p>'
     + controls.map(([key, label, min, max, step, unit]) => '<label class="control"><span><strong>' + label + '</strong><output data-value="' + key + '">' + assumptions[key] + unit + '</output></span><input type="range" data-model="' + key + '" min="' + min + '" max="' + max + '" step="' + step + '" value="' + assumptions[key] + '"></label>').join("")
-    + '</section><section class="panel"><h2>Estimated grants reviewed</h2><div class="model-result" id="capacity-result" aria-live="polite"></div><p>Illustrative assumptions: 1,600 review hours per officer per year, 40 officer hours per baseline grant, and four claims per Sluice grant with two 10-minute reviews each over 46 weeks.</p><details class="artifact"><summary>How would a grantmaker test this?</summary><p>Proposed pilot · A program officer selects ten past milestones with known outcomes. Specialists review redacted evidence without seeing the original decisions. Compare officer minutes per case, missed evidence gaps, and time waiting for a second reviewer. Include specialist recruitment and follow-up time before claiming a capacity gain.</p></details></section></div>';
+    + '</section><section class="panel"><h2>Estimated grants reviewed</h2><div class="model-result" id="capacity-result" aria-live="polite"></div><p>Illustrative assumptions: 1,600 review hours per officer per year, 40 officer hours per baseline grant, and four claims per Sluice grant with two 10-minute reviews each over 46 weeks.</p><details class="artifact"><summary>How would a grantmaker test this?</summary><p>Proposed pilot · A program officer selects ten past milestones with known outcomes. Specialists review redacted evidence without seeing the original decisions. Compare officer minutes per case, missed evidence gaps, and time waiting for a second reviewer. Include specialist recruitment and follow-up time before claiming a capacity gain.</p></details><details class="artifact"><summary>Where Sluice fits alongside existing tools</summary><dl class="fit-list"><dt>Alma Grants</dt><dd>Speeds up single-officer reading and drafting, but one officer still absorbs upfront technical vetting and post-grant verification.</dd><dt>Manifund</dt><dd>Scales smaller grants via regranters and community preference, but lacks conflict-screened specialist audits for large technical milestones.</dd><dt>Grantmaking.ai</dt><dd>Maps funding flows after awards are made; does not reduce technical vetting hours or gate tranche releases.</dd><dt>Sluice</dt><dd>Unbundles technical verification into 10-minute blinded specialist micro-checks tied directly to evidence-gated milestone tranches.</dd></dl></details></section></div>';
 }
+const compactDollars = new Intl.NumberFormat("en-US", { style:"currency", currency:"USD", notation:"compact", maximumFractionDigits:2 });
 function renderCapacity() {
   const result = capacity(assumptions);
   const bottleneck = result.officerLimit === result.reviewerLimit ? "Both teams are at capacity."
     : result.officerLimit < result.reviewerLimit ? "Officer time limits the queue." : "Specialist time limits the queue.";
   const maximum = Math.max(result.baseline, result.sluice);
+  const sampleGrantUsd = 650000;
   document.querySelector("#capacity-result").innerHTML = '<div class="large">' + result.multiplier.toFixed(1) + '×</div>'
-    + '<div>Baseline <strong>' + fmt(result.baseline) + '</strong></div><div class="bar baseline" aria-hidden="true"><span style="width:' + 100 * result.baseline / maximum + '%"></span></div>'
-    + '<div>Sluice <strong>' + fmt(result.sluice) + '</strong></div><div class="bar" aria-hidden="true"><span style="width:' + 100 * result.sluice / maximum + '%"></span></div>'
+    + '<div>Baseline <strong>' + fmt(result.baseline) + '</strong> <span class="label">(' + compactDollars.format(result.baseline * sampleGrantUsd) + '/yr)</span></div><div class="bar baseline" aria-hidden="true"><span style="width:' + 100 * result.baseline / maximum + '%"></span></div>'
+    + '<div>Sluice <strong>' + fmt(result.sluice) + '</strong> <span class="label">(' + compactDollars.format(result.sluice * sampleGrantUsd) + '/yr)</span></div><div class="bar" aria-hidden="true"><span style="width:' + 100 * result.sluice / maximum + '%"></span></div>'
     + '<p><strong>' + bottleneck + '</strong></p>'
     + '<p>Officer limit: ' + fmt(result.officerLimit) + ' · Specialist limit: ' + fmt(result.reviewerLimit) + '</p>';
 }
@@ -155,7 +157,17 @@ screen.addEventListener("click", event => {
   if (action === "revise" && status(state) === "escalated") {
     update(startRound(state), "New round started. Previous notes are available in the review queue.");
     if (location.hash !== "#review") location.hash = "review";
-    else screen.querySelector("#review-form select").focus();
+    else screen.querySelector("#review-form select")?.focus();
+  }
+  if (action === "copy-receipt") {
+    const button = event.target.closest("button");
+    const payload = JSON.stringify(buildDecisionReceipt(state), null, 2);
+    navigator.clipboard?.writeText(payload).then(() => {
+      if (button) button.textContent = "Copied JSON record";
+      announcement.textContent = "Decision record copied to clipboard.";
+    }).catch(() => {
+      announcement.textContent = "Clipboard unavailable in this browser context.";
+    });
   }
 });
 screen.addEventListener("submit", event => {

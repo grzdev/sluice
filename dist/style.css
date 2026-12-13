@@ -150,4 +150,11 @@ footer { display:flex; flex-wrap:wrap; justify-content:space-between; gap:4px 18
   *,*::before,*::after { animation:none !important; transition:none !important }
 }
 
-.batch{width:100%;border-collapse:collapse;text-align:left;margin:.8rem 0 1rem;font-variant-numeric:tabular-nums}.batch caption{text-align:left;font-weight:650;padding-bottom:.4rem}.batch td,.batch th{padding:.45rem;border-bottom:1px solid var(--line)}.calc:not(:empty){border-left:3px solid var(--accent);padding:.6rem .85rem;font-weight:650}.calc:empty{display:none}.artifact details{margin-top:1rem}
+.batch { width:100%; border-collapse:collapse; text-align:left; margin:.8rem 0 1rem; font-variant-numeric:tabular-nums }
+.batch caption { text-align:left; font-weight:650; padding-bottom:.4rem }
+.batch td, .batch th { padding:.45rem; border-bottom:1px solid var(--line) }
+.calc:not(:empty) { border-left:3px solid var(--accent); padding:.6rem .85rem; font-weight:650 }
+.calc:empty { display:none }
+.artifact details { margin-top:1rem }
+.fit-list dt { font-weight:730; color:var(--ink) }
+.fit-list dd { color:var(--muted); font-size:.91rem }

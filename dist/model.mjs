@@ -63,3 +63,25 @@ export function capacity({ officers, specialists, weeklyMinutes, officerHours })
   const sluice = Math.min(officerLimit, reviewerLimit);
   return { baseline, officerLimit, reviewerLimit, sluice, multiplier: sluice / baseline };
 }
+
+export function buildDecisionReceipt(state) {
+  const aliasOf = id => reviewers.find(item => item.id === id)?.alias ?? id;
+  const mapRound = reviews => reviews.map(r => ({
+    reviewer: aliasOf(r.reviewer),
+    verdict: r.verdict,
+    reason: r.reason,
+  }));
+  return {
+    tool: "Sluice (Mangrove Grantmaking 50x Prototype)",
+    simulated: true,
+    claimId: claim.id,
+    claimName: claim.name,
+    criterion: claim.criterion,
+    milestoneAmountUsd: 227500,
+    decisionStatus: status(state),
+    excludedReviewers: reviewers.filter(r => r.conflict).map(r => ({ alias: r.alias, reason: r.conflict })),
+    currentRound: mapRound(state.reviews),
+    priorRounds: state.history.map((round, idx) => ({ round: idx + 1, verdicts: mapRound(round) })),
+    recordedAt: new Date().toISOString(),
+  };
+}
