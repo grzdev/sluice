@@ -32,14 +32,14 @@ Sluice unbundles grant evaluation into two coupled mechanisms:
 
 ---
 
-## Where Sluice Fits (Gap vs. Existing Tools)
+## Where Sluice Fits Alongside Existing Tools
 
-| Tool | What It Solves Well | Gap Left Open at 50× Scale |
+| Tool | Primary Focus | How Sluice Complements It |
 | :--- | :--- | :--- |
-| **Alma Grants** | Speeds up single-officer reading, summarization, and drafting. | One program officer still absorbs upfront technical risk and post-grant verification. |
-| **Manifund** | Scales smaller grants via regranters and community preference. | Lacks conflict-screened specialist audits for large (`$500k–$10M`) technical milestones. |
-| **Grantmaking.ai** | Maps funding flows transparently after grants are awarded. | Retrospective visibility only; does not reduce vetting hours or gate tranche releases. |
-| **Sluice** | **Routes atomic technical claims to COI-screened specialists and gates milestone tranches on verifiable evidence.** | Designed to complement — not replace — program officer strategy and funding transparency tools. |
+| **Alma Grants** | Accelerating grantmaker reading and decision workflows. | Offloads narrow technical claim verification to external specialists rather than keeping it on the program officer. |
+| **Manifund** | Regranting and crowd-informed grant distribution. | Focuses on structured, conflict-screened verification of technical milestones for larger grants. |
+| **Grantmaking.ai** | Transparency into how much funding initiatives have received. | Operates upstream during milestone evidence checks before tranche release. |
+| **Sluice** | **Conflict-screened atomic-claim review and evidence-gated milestone tranches.** | Keeps funding accountability with the program officer while distributing narrow technical checks. |
 
 ---
 
@@ -72,7 +72,19 @@ reviewerLimit  = floor((specialists * weeklyMinutes * 46) / (4 claims * 2 review
 sluiceCapacity = min(officerLimit, reviewerLimit)
 ```
 
-Under the illustrative defaults (`10` officers, `100` specialists at `30 min/wk`, `6` officer hours/grant), officer capacity is `2,666` grants/yr and specialist capacity is `1,725` grants/yr — a **4.3×** gain over the `400`-grant baseline (`$1.12B/yr` vs. `$260M/yr` at the `$650k` sample grant size), explicitly showing that **specialist supply** becomes the next bottleneck before officer time. Scaling the specialist pool to `500` researchers at `30 min/wk` with `4` officer hours/grant pushes throughput to **10×** (`4,000` grants/yr) without hiring a single extra full-time program officer.
+Under the illustrative assumptions (`1,600` officer review hours/yr, `40` officer hours per baseline grant, `4` claims × `2` reviews × `10` min per Sluice grant over `46` weeks, with `10` officers and `30 min/wk` per specialist):
+
+| Scenario | Officer Limit | Specialist Limit | Sluice Reviews / Yr | Multiplier vs. 400 Baseline |
+| :--- | :---: | :---: | :---: | :---: |
+| Default (`100` specialists, `6` officer hrs) | `2,666` | `1,725` | **`1,725`** | **`4.3×`** (specialist-bound) |
+| Larger bench (`500` specialists, `6` officer hrs) | `2,666` | `8,625` | **`2,666`** | **`6.7×`** (officer-bound) |
+| Larger bench + leaner PO synthesis (`500` specialists, `4` officer hrs) | `4,000` | `8,625` | **`4,000`** | **`10.0×`** (officer-bound) |
+| Simulator upper bound (`500` specialists, `2` officer hrs) | `8,000` | `8,625` | **`8,000`** | **`20.0×`** (officer-bound) |
+
+These figures measure **grants reviewed**, not dollars awarded, and all time inputs (`40` hrs, `10` min) are illustrative assumptions to be calibrated empirically. Increasing specialist supply alone hits the officer-time ceiling (`6.7×` at `6` officer hrs); reaching `10×–20×` requires both a larger specialist bench and reducing per-grant officer synthesis hours.
+
+### Economic Feasibility (Paid Specialist Network)
+Unpaid volunteer review pools rarely stay reliable. A paid micro-review stipend (for example, `$50–$100` per verified 10-minute check) costs `$400–$800` for an 8-review grant (`4` claims × `2` reviewers) — roughly `0.06%–0.12%` of a `$650,000` grant — allowing active researchers to contribute 20–30 minutes/week without leaving their research roles.
 
 ### How a Grantmaker Would Test This (Before Deploying Real Money)
 A 4-week retrospective pilot:
