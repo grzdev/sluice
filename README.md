@@ -9,7 +9,7 @@
 
 ## The Root Bottleneck (Why 50× Capital Breaks Today's Grantmaking)
 
-If AI safety philanthropy grows 10×–50× over the next few years, the binding constraint is not money — it is **qualified technical program officers**.
+If AI safety philanthropy grows 10×–50× over the next few years, a growing constraint may be the availability of qualified technical program officers.
 
 Funders such as Open Philanthropy / Coefficient Giving, LTFF, and SFF already operate near capacity. Simply hiring more full-time technical grantmakers has a hard ceiling: it cannibalizes the exact pool of senior researchers already needed for frontier safety work and technical mentorship (e.g. MATS).
 
@@ -84,7 +84,7 @@ Under the illustrative assumptions (`1,600` officer review hours/yr, `40` office
 These figures measure **grants reviewed**, not dollars awarded, and all time inputs (`40` hrs, `10` min) are illustrative assumptions to be calibrated empirically. Increasing specialist supply alone hits the officer-time ceiling (`6.7×` at `6` officer hrs); reaching `10×–20×` requires both a larger specialist bench and reducing per-grant officer synthesis hours.
 
 ### Economic Feasibility (Paid Specialist Network)
-Unpaid volunteer review pools rarely stay reliable. A paid micro-review stipend (for example, `$50–$100` per verified 10-minute check) costs `$400–$800` for an 8-review grant (`4` claims × `2` reviewers) — roughly `0.06%–0.12%` of a `$650,000` grant — allowing active researchers to contribute 20–30 minutes/week without leaving their research roles.
+To reduce dependence on sustained volunteer participation, Sluice proposes paid specialist reviews. An illustrative micro-review stipend (for example, `$50–$100` per verified 10-minute check) costs `$400–$800` for an 8-review grant (`4` claims × `2` reviewers) — roughly `0.06%–0.12%` of a `$650,000` grant — allowing active researchers to contribute 20–30 minutes/week without leaving their research roles.
 
 ### How a Grantmaker Would Test This (Before Deploying Real Money)
 A 4-week retrospective pilot:
@@ -115,4 +115,4 @@ Then open `http://127.0.0.1:8000`.
 
 - **Prototype scope:** All roles run in one browser tab with `localStorage` persistence; all evidence artifacts, reviewer identities, and `$227,500` payment actions are simulated.
 - **Production requirements:** A live deployment would require authenticated reviewer accounts, private artifact storage with access logging, independently verified affiliation/co-author graphs, and audit-signed payout triggers.
-- **AI-assisted build disclosure:** AI coding assistants were used to help draft and refine the prototype, tests, and documentation during the Mangrove Grantmaking 50x build window. All architecture decisions, rubric alignment, and verification checks were reviewed and tested by the author (`@grzdev`).
+- **AI-assisted build disclosure:** ChatGPT and Antigravity were used to assist with prototype development, interface design, capacity modelling, automated testing, documentation, and demo video production, and ElevenLabs was used for synthetic narration. The author (`@grzdev`) directed the project scope and iteratively refined the proposed intervention and its assumptions.
