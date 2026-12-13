@@ -12,7 +12,7 @@ export const reviewers = Object.freeze([
   { id: "r4", alias: "Reviewer D", specialty: "Benchmark design", conflict: "" },
 ]);
 export const verdicts = ["Verified", "Needs revision", "Falsified"];
-export const empty = () => ({ routed: false, reviews: [], approved: false });
+export const empty = () => ({ routed: false, reviews: [], history: [], approved: false });
 
 export function status(state) {
   if (state.approved) return "approved";
@@ -31,13 +31,28 @@ export function record(state, review) {
   return { ...state, reviews: [...state.reviews, { reviewer: reviewer.id, verdict: review.verdict, reason }] };
 }
 
-export function restore(raw) {
+export function startRound(state) {
+  if (status(state) !== "escalated") return state;
+  return { ...empty(), routed: true, history: [...state.history, state.reviews] };
+}
+
+function restoreRound(raw) {
   const state = empty();
   if (!raw || raw.routed !== true) return state;
   const restored = (Array.isArray(raw.reviews) ? raw.reviews : []).reduce((saved, review) => {
     try { return record(saved, review); } catch { return saved; }
   }, { ...state, routed: true });
   return { ...restored, approved: raw.approved === true && status(restored) === "ready" };
+}
+
+export function restore(raw) {
+  const state = restoreRound(raw);
+  if (!state.routed || !Array.isArray(raw.history)) return state;
+  for (const reviews of raw.history) {
+    const round = restoreRound({ routed: true, reviews });
+    if (status(round) === "escalated") state.history.push(round.reviews);
+  }
+  return state;
 }
 
 export function capacity({ officers, specialists, weeklyMinutes, officerHours }) {

@@ -1,4 +1,4 @@
-import { capacity, claim, empty, record, restore, reviewers, status, verdicts } from "./model.mjs";
+import { capacity, claim, empty, record, restore, reviewers, startRound, status, verdicts } from "./model.mjs";
 
 const screen = document.querySelector("#screen");
 const announcement = document.querySelector("#announcement");
@@ -7,7 +7,8 @@ let state = empty();
 let renderedTab;
 let priorCount = 0;
 try { state = restore(JSON.parse(localStorage.getItem(storageKey))); } catch {}
-const assumptions = { officers: 10, specialists: 100, weeklyMinutes: 30, officerHours: 6 };
+const defaults = { officers: 10, specialists: 100, weeklyMinutes: 30, officerHours: 6 };
+const assumptions = { ...defaults };
 const labels = { hold: "Hold", ready: "Ready for approval", escalated: "Needs officer review", approved: "Approved in demo" };
 const copy = {
   hold: "Both eligible reviewers must verify the claim before the officer can approve this milestone.",
@@ -62,6 +63,13 @@ function calculation() {
   const gap = Math.abs(72 - percent);
   return correct + ' / 1,000 = ' + percent.toFixed(1) + '%. Reference 72.0%. Gap ' + gap.toFixed(1) + ' pp. ' + (gap <= 2 ? 'Within' : 'Outside') + ' the 2 pp tolerance.';
 }
+function reviewNotes(reviews) {
+  return reviews.map(review => {
+    const reviewer = reviewers.find(item => item.id === review.reviewer);
+    return '<div class="review-item"><h3>' + reviewer.alias + ' · ' + review.verdict + '</h3><p class="rationale">' + escapeText(review.reason) + '</p></div>';
+  }).join("");
+}
+
 function reviewQueue() {
   if (!state.routed) return '<section class="panel"><h2>No claim routed</h2><p>Route the baseline claim from the sample proposal to start review.</p><div class="actions"><button class="primary" data-action="route">Route baseline claim</button></div></section>';
   const available = reviewers.filter(item => !item.conflict && !state.reviews.some(review => review.reviewer === item.id));
@@ -71,15 +79,15 @@ function reviewQueue() {
     + '<label><span class="label">Verdict</span><select name="verdict" aria-label="Verdict" required><option value="">Choose a verdict</option>' + verdicts.map(v => '<option>' + v + '</option>').join("") + '</select></label></div>'
     + '<label><span class="label">Evidence note</span><textarea name="reason" aria-label="Evidence note" maxlength="280" rows="2" required placeholder="Explain what the artifact supports"></textarea></label>'
     + '<p class="note" id="form-error" role="alert" hidden></p><div><button class="primary" type="submit">Record review</button></div></form>';
-  const submitted = state.reviews.length === 2 ? state.reviews.map(review => {
-    const reviewer = reviewers.find(item => item.id === review.reviewer);
-    return '<div class="review-item"><h3>' + reviewer.alias + ' · ' + review.verdict + '</h3><p class="rationale">' + escapeText(review.reason) + '</p></div>';
-  }).join("") : "";
-  const sealed = state.reviews.length === 1 ? '<p class="note status-copy">First verdict sealed until the second reviewer submits.</p>' : "";
+  const submitted = state.reviews.length === 2 ? reviewNotes(state.reviews) : "";
+  const history = state.history.map((reviews, index) =>
+    '<details class="artifact"><summary>Round ' + (index + 1) + ' · Returned for review</summary>' + reviewNotes(reviews) + '</details>'
+  ).join("");
+  const sealed = state.reviews.length === 1 ? '<p class="note status-copy">First verdict hidden on this screen until the second reviewer submits.</p>' : "";
   return '<div class="layout"><section class="panel proposal-card"><p class="label">Review queue</p><h2>' + claim.name + '</h2>'
     + '<div class="task"><h3>What to verify</h3><p>' + claim.criterion + '</p></div>'
     + '<details class="artifact" open><summary>Inspect synthetic reproduction artifact</summary><p>Four batches of 250 held-out items. The reference run scored 720 of 1,000.</p><table class="batch"><caption>Reproduction run · correct answers</caption><thead><tr><th>Batch</th>' + batches.map((_, i) => '<th scope="col">' + (i + 1) + '</th>').join('') + '</tr></thead><tbody><tr><th scope="row">Correct</th>' + batches.map(n => '<td>' + n + '</td>').join('') + '</tr></tbody></table><button type="button" class="secondary" data-action="calculate">Recalculate from counts</button><p role="status" id="calculation" class="calc">' + (calculated ? calculation() : '') + '</p><details><summary>Inspect split provenance</summary><p>The sample run labels all four batches as held out. The applicant supplied no item IDs or split manifest. A reviewer can request these before accepting the claim.</p></details></details>'
-    + sealed + form + (submitted ? '<div class="status-copy"><h3>Evidence record for the program officer</h3>' + submitted + '</div>' : '') + '</section><div class="stack">' + milestone()
+    + history + sealed + form + (submitted ? '<div class="status-copy"><h3>Evidence record for the program officer</h3>' + submitted + '</div>' : '') + '</section><div class="stack">' + milestone()
     + '<section class="panel"><h2>Reviewer screening</h2><p>Affiliation screening excluded Reviewer A before a verdict could be recorded. Identities and artifacts are synthetic.</p><ul class="list">'
     + reviewers.map(item => '<li><div><h3>' + item.alias + '</h3><p>' + (item.conflict || item.specialty) + '</p></div><span class="badge ' + (item.conflict ? 'blocked' : 'ready') + '">' + (item.conflict ? 'Blocked' : 'Eligible') + '</span></li>').join("")
     + '</ul></section></div></div>';
@@ -98,10 +106,13 @@ function capacityView() {
 }
 function renderCapacity() {
   const result = capacity(assumptions);
+  const bottleneck = result.officerLimit === result.reviewerLimit ? "Both teams are at capacity."
+    : result.officerLimit < result.reviewerLimit ? "Officer time limits the queue." : "Specialist time limits the queue.";
   const maximum = Math.max(result.baseline, result.sluice);
   document.querySelector("#capacity-result").innerHTML = '<div class="large">' + result.multiplier.toFixed(1) + '×</div>'
     + '<div>Baseline <strong>' + fmt(result.baseline) + '</strong></div><div class="bar baseline" aria-hidden="true"><span style="width:' + 100 * result.baseline / maximum + '%"></span></div>'
     + '<div>Sluice <strong>' + fmt(result.sluice) + '</strong></div><div class="bar" aria-hidden="true"><span style="width:' + 100 * result.sluice / maximum + '%"></span></div>'
+    + '<p><strong>' + bottleneck + '</strong></p>'
     + '<p>Officer limit: ' + fmt(result.officerLimit) + ' · Specialist limit: ' + fmt(result.reviewerLimit) + '</p>';
 }
 
@@ -114,6 +125,7 @@ function render() {
     if (link.hash === "#" + tab) link.setAttribute("aria-current", "page");
     else link.removeAttribute("aria-current");
   });
+  document.querySelector("#start-demo").textContent = state.routed ? "Open review queue" : "Try the sample review";
   document.querySelector("#count").textContent = state.routed && state.reviews.length < 2 ? "1" : "";
   screen.innerHTML = { proposal, review: reviewQueue, capacity: capacityView }[tab]();
   priorCount = state.reviews.length;
@@ -140,7 +152,11 @@ screen.addEventListener("click", event => {
     heading.tabIndex = -1;
     heading.focus({ preventScroll: true });
   }
-  if (action === "revise" && status(state) === "escalated") update({ ...empty(), routed: true }, "New review round started.");
+  if (action === "revise" && status(state) === "escalated") {
+    update(startRound(state), "New round started. Previous notes are available in the review queue.");
+    if (location.hash !== "#review") location.hash = "review";
+    else screen.querySelector("#review-form select").focus();
+  }
 });
 screen.addEventListener("submit", event => {
   if (event.target.id !== "review-form") return;
@@ -150,7 +166,7 @@ screen.addEventListener("submit", event => {
     update(next, "Review recorded. " + labels[status(next)] + ".");
     const focus = document.querySelector("#review-form select") ?? screen.querySelector(".panel h2");
     if (focus.tagName === "H2") focus.tabIndex = -1;
-    focus.focus({ preventScroll: true });
+    focus.focus();
   } catch (error) {
     const target = document.querySelector("#form-error");
     target.hidden = false;
@@ -166,9 +182,10 @@ screen.addEventListener("input", event => {
 });
 document.querySelector("#reset").addEventListener("click", () => {
   calculated = false;
-  Object.assign(assumptions, { officers: 10, specialists: 100, weeklyMinutes: 30, officerHours: 6 });
-  update(empty(), "Demo reset.");
+  Object.assign(assumptions, defaults);
   location.hash = "proposal";
+  update(empty(), "Demo reset.");
+  window.scrollTo(0, 0);
 });
 window.addEventListener("hashchange", () => {
   if (location.hash.slice(1) !== renderedTab) render();
